@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tic-Tac-Toe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg1: #f9f9fb;
+      --bg2: #e9eef5;
+      --panel: #ffffff;
+      --tile: #f1f3f8;
+      --tile-hover: #e2e6ef;
+      --accent: #4a90e2;
+      --win: #6dd47e;
+      --text: #222;
+      --muted: #666;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      //background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      //background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);
+      background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    .wrap {
+      width: min(420px, 92vw);
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.90);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      letter-spacing: .3px;
+      text-align: center;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .06s ease, filter .15s ease;
+    }
+    button.secondary { background: #bbb; color: #222; }
+    button:active { transform: translateY(1px); }
+    #status {
+      margin: 6px 0 12px;
+      color: var(--muted);
+      min-height: 22px;
+      font-weight: 600;
+      text-align: center;
+    }
+    #game {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      aspect-ratio: 1 / 1;
+      gap: 8px;
+    }
+    .cell {
+      background: var(--tile);
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: clamp(36px, 9vw, 56px);
+      font-weight: 800;
+      user-select: none;
+      cursor: pointer;
+      transition: background .15s ease, transform .06s ease;
+    }
+    .cell:hover { background: var(--tile-hover); }
+    .cell.disabled { cursor: default; opacity: .7; }
+    .cell.win {
+      background: var(--win) !important;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Tic-Tac-Toe</h1>
+    <div class="controls">
+      <button onclick="startGame('human')">2 Players</button>
+      <button onclick="startGame('computer')">Vs Computer</button>
+      <button class="secondary" onclick="resetGame()">Restart</button>
+    </div>
+    <div id="status">Choose a mode to start.</div>
+    <div id="game" aria-label="Tic Tac Toe Board"></div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById("game");
+    const statusEl = document.getElementById("status");
+
+    let board = Array(9).fill("");
+    let currentPlayer = "X";
+    let gameMode = null;
+    let gameOver = false;
+
+    const LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function startGame(mode) {
+      gameMode = mode;
+      board = Array(9).fill("");
+      currentPlayer = "X";
+      gameOver = false;
+      renderBoard();
+      statusEl.textContent = `Player ${currentPlayer}'s turn`;
+    }
+
+    function resetGame() {
+      startGame(gameMode ?? "human");
+    }
+
+    function renderBoard(highlight = []) {
+      boardEl.innerHTML = "";
+      board.forEach((val, i) => {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.textContent = val;
+        if (highlight.includes(i)) cell.classList.add("win");
+        if (val || gameOver) cell.classList.add("disabled");
+        cell.addEventListener("click", () => handleMove(i));
+        boardEl.appendChild(cell);
+      });
+    }
+
+    function handleMove(index) {
+      if (board[index] || gameOver) return;
+      board[index] = currentPlayer;
+      renderBoard();
+      const winLine = getWinningLine();
+      if (winLine) {
+        gameOver = true;
+        statusEl.textContent = `Player ${currentPlayer} wins!`;
+        renderBoard(winLine);
+        return;
+      }
+      if (isDraw()) {
+        gameOver = true;
+        statusEl.textContent = "It's a draw!";
+        return;
+      }
+      currentPlayer = currentPlayer === "X" ? "O" : "X";
+      statusEl.textContent = `Player ${currentPlayer}'s turn`;
+      if (!gameOver && gameMode === "computer" && currentPlayer === "O") {
+        setTimeout(computerMove, 450);
+      }
+    }
+
+    function computerMove() {
+      if (gameOver) return;
+      const empties = emptyCells();
+      if (empties.length === 0) return;
+      const move =
+        findBestMove("O") ??
+        findBestMove("X") ??
+        (board[4] === "" ? 4 : null) ??
+        pickFirst([0,2,6,8].filter(i => board[i] === "")) ??
+        empties[Math.floor(Math.random() * empties.length)];
+      if (move === null || move === undefined) return;
+      handleMove(move);
+    }
+
+    function getWinningLine() {
+      for (const [a,b,c] of LINES) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return [a,b,c];
+        }
+      }
+      return null;
+    }
+
+    function isDraw() {
+      return board.every(v => v !== "");
+    }
+
+    function emptyCells() {
+      return board.map((v,i) => (v===""?i:null)).filter(v=>v!==null);
+    }
+
+    function findBestMove(player) {
+      for (const i of emptyCells()) {
+        board[i] = player;
+        const win = getWinningLine();
+        board[i] = "";
+        if (win) return i;
+      }
+      return null;
+    }
+
+    function pickFirst(arr) {
+      return arr.length ? arr[0] : null;
+    }
+
+    renderBoard();
+  </script>
+</body>
+</html>
